@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -17,15 +18,18 @@ int main(int argc, char* argv[]) {
 
   char cmd_buf[CMD_BUF_SIZE] = {0};
   char word_buf[WORD_BUF_SIZE] = {0};
-  printf("$ ");
+  bool shell_running = true;
 
-  if (fgets(cmd_buf, CMD_BUF_SIZE, stdin) == NULL) {
-    return 1;
+  while (shell_running) {
+    printf("$ ");
+    if (fgets(cmd_buf, CMD_BUF_SIZE, stdin) == NULL) {
+      return 1;
+    }
+    if (!chop_by_delim(cmd_buf, word_buf, WORD_BUF_SIZE, ' ')) {
+      return 1;
+    }
+    printf("%s: command not found\n", word_buf);
   }
-  if (!chop_by_delim(cmd_buf, word_buf, WORD_BUF_SIZE, ' ')) {
-    return 1;
-  }
-  printf("%s: command not found\n", word_buf);
 
   return 0;
 }
