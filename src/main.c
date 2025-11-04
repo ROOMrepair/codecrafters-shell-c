@@ -16,26 +16,31 @@ int main(int argc, char* argv[]) {
 
   int cmd_token_count = 0;
   char* token;
+  char* rest;
 
   while (true) {
     printf("$ ");
     if (fgets(cmd_buf, CMD_BUF_SIZE, stdin) == NULL) {
+      printf("error while reading cmd\n");
       return 1;
     }
 
     cmd_buf[strcspn(cmd_buf, "\n")] = 0;
-    token = strtok(cmd_buf, delim);
-    if (token == NULL) continue;
+    token = strtok_r(cmd_buf, delim, &rest);
+
+    if (!token) continue;  // 直接回车
     if (strcmp(token, "exit") == 0) {
-      token = strtok(NULL, delim);
+      token = strtok_r(NULL, delim, &rest);
       // expected return number
       if (!token) {
-        return 1;
+        return 0;
       }
 
       int exitcode = atoi(token);
       return exitcode;
 
+    } else if (strcmp(token, "echo") == 0) {
+      printf("%s\n", rest);
     } else {
       printf("%s: command not found\n", token);
     }
