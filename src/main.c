@@ -13,7 +13,7 @@
   (sizeof((x)) / sizeof((x)[0]))  // not for pointer or dynamic array
 
 const char* delim = " ";
-const char* buildin[] = {"type", "echo", "exit"};
+const char* buildin[] = {"type", "echo", "exit", "pwd"};
 
 int main(int argc, char* argv[]) {
   // Flush after every printf
@@ -36,16 +36,16 @@ int main(int argc, char* argv[]) {
     token = strtok_r(cmd_buf, delim, &cmd_rest);
 
     if (!token) continue;              // 直接回车
-    if (strcmp(token, "exit") == 0) {  //& exit
+    if (strcmp(token, "exit") == 0) {  //& exit buildin
       token = strtok_r(NULL, delim, &cmd_rest);
       if (!token) return 0;
 
       int exitcode = atoi(token);
       return exitcode;
 
-    } else if (strcmp(token, "echo") == 0) {  //& echo
+    } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       printf("%s\n", cmd_rest);
-    } else if (strcmp(token, "type") == 0) {  //& type
+    } else if (strcmp(token, "type") == 0) {  //& type buiilen
       token = strtok_r(NULL, delim, &cmd_rest);
       if (!token) {
         printf("usage: type <cmd>\n");
@@ -75,6 +75,14 @@ int main(int argc, char* argv[]) {
 
         free(env_copy);
       }
+    } else if (strcmp(token, "pwd") == 0) {
+      char path_buf[BUF_SIZE];
+      if (getcwd(path_buf, BUF_SIZE) != NULL) {
+        printf("%s\n", path_buf);
+      } else {
+        perror("getcwd");
+        continue;
+      }
     } else {  //& find exectuable search from PATH
       //& run executable
       char* env_copy = strdup(env);
@@ -101,7 +109,6 @@ int main(int argc, char* argv[]) {
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
-
       // for (int i = 0; i < argc; ++i) {
       //   printf("arg i=%d: %s\n", i, argv[i]);
       // }
