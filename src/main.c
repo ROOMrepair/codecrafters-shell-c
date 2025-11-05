@@ -1,7 +1,10 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "utils.h"
@@ -16,10 +19,11 @@ int main(int argc, char* argv[]) {
   // Flush after every printf
   setbuf(stdout, NULL);
 
+  const char* env = getenv("PATH");  //! should not modify
   char cmd_buf[BUF_SIZE] = {0};
 
   char* token = NULL;
-  char* rest = NULL;
+  char* cmd_rest = NULL;
 
   while (true) {
     printf("$ ");
@@ -29,20 +33,20 @@ int main(int argc, char* argv[]) {
     }
 
     cmd_buf[strcspn(cmd_buf, "\n")] = 0;
-    token = strtok_r(cmd_buf, delim, &rest);
+    token = strtok_r(cmd_buf, delim, &cmd_rest);
 
     if (!token) continue;              // 直接回车
     if (strcmp(token, "exit") == 0) {  //& exit
-      token = strtok_r(NULL, delim, &rest);
+      token = strtok_r(NULL, delim, &cmd_rest);
       if (!token) return 0;
 
       int exitcode = atoi(token);
       return exitcode;
 
     } else if (strcmp(token, "echo") == 0) {  //& echo
-      printf("%s\n", rest);
+      printf("%s\n", cmd_rest);
     } else if (strcmp(token, "type") == 0) {  //& type
-      token = strtok_r(NULL, delim, &rest);
+      token = strtok_r(NULL, delim, &cmd_rest);
       if (!token) {
         printf("usage: type <cmd>\n");
         continue;
@@ -50,8 +54,7 @@ int main(int argc, char* argv[]) {
       int len = ARRAY_SIZE(buildin);
       if (find_string_in_list(buildin, len, token) >= 0) {  //& type buildin
         printf("%s is a shell builtin\n", token);
-      } else {                             //& type search PATH
-        const char* env = getenv("PATH");  //! should not modify
+      } else {  //& type search PATH
         char* env_copy = strdup(env);
         char* env_rest;
         char* dir;
@@ -61,7 +64,6 @@ int main(int argc, char* argv[]) {
         dir = strtok_r(env_copy, ":", &env_rest);
         while (dir && j > 0 && j < BUF_SIZE) {
           j = snprintf(path_buf, BUF_SIZE, "%s/%s", dir, token);
-          // printf("dir: %s  path_buf: %s\n", dir, path_buf);
           if (access(path_buf, X_OK) == 0) {
             printf("%s is %s\n", token, path_buf);
             found = 1;
@@ -73,8 +75,53 @@ int main(int argc, char* argv[]) {
 
         free(env_copy);
       }
-    } else {
-      printf("%s: command not found\n", token);
+    } else {  //& find exectuable search from PATH
+      //& run executable
+      char* env_copy = strdup(env);
+      char* env_rest;
+      char* dir;
+      char path_buf[BUF_SIZE];
+      int found = 0;
+      dir = strtok_r(env_copy, ":", &env_rest);
+      while (dir) {
+        snprintf(path_buf, BUF_SIZE, "%s/%s", dir, token);
+        if (access(path_buf, X_OK) == 0) {
+          found = 1;
+          break;
+        }
+        dir = strtok_r(NULL, ":", &env_rest);
+      }
+      free(env_copy);
+      if (found == 0) {
+        printf("%s: command not found\n", token);
+        continue;
+      }
+      //& parse args
+      int argc = 0;
+      char* argv[MAX_ARG_SIZE] = {0};
+      argv[argc] = token;
+      argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
+
+      pid_t pid = fork();
+      if (pid < 0) {
+        printf("failed to run %s\n", argv[0]);
+        continue;
+      }
+      if (pid == 0) {
+        if (execv(path_buf, argv) < 0) {
+          perror(argv[0]);
+          exit(1);
+        }
+      } else {
+        int status;
+        if (waitpid(pid, &status, 0) < 0) {
+          perror("waitpid");
+        }
+        for (int i = 1; i < argc;
+             i++) {  // i=1，因为 argv[0] 是 token，不用 free
+          free(argv[i]);
+        }
+      }
     }
   }
 
