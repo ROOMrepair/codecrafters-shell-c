@@ -70,7 +70,7 @@ int main(int argc, char* argv[]) {
           }
           dir = strtok_r(NULL, ":", &env_rest);
         }
-        if (found == 0) printf("%s: not found\n", token);
+        if (found == 0) fprintf(stderr, "%s: not found\n", token);
 
         free(env_copy);
       }
@@ -79,12 +79,12 @@ int main(int argc, char* argv[]) {
       if (getcwd(path_buf, BUF_SIZE) != NULL) {
         printf("%s\n", path_buf);
       } else {
-        perror("getcwd\n");
+        fprintf(stderr, "getcwd error\n");
       }
     } else if (strcmp(token, "cd") == 0) {
       token = strtok_r(NULL, delim, &cmd_rest);  // only first token is valid
       if (chdir(token) != 0) {
-        perror("cannot go to the path provided\n");
+        fprintf(stderr, "cd: %s: No such file or directory\n", token);
       }
     } else {  //& find exectuable search from PATH
       //& run executable
@@ -104,7 +104,7 @@ int main(int argc, char* argv[]) {
       }
       free(env_copy);
       if (found == 0) {
-        printf("%s: command not found\n", token);
+        fprintf(stderr, "%s: command not found\n", token);
         continue;
       }
       //& parse args
@@ -114,7 +114,7 @@ int main(int argc, char* argv[]) {
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
       pid_t pid = fork();
       if (pid < 0) {
-        printf("failed to run %s\n", argv[0]);
+        fprintf(stderr, "failed to run %s\n", argv[0]);
         continue;
       }
       if (pid == 0) {
