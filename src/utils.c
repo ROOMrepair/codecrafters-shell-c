@@ -1,6 +1,7 @@
 #include "utils.h"
 
 #include <ctype.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -21,18 +22,39 @@ int parse_args(const char* str, char* argv[], int max_args) {
     while (isspace(*p)) p++;
     if (*p == '\0') break;
     if (*p == '\'' || *p == '\"') {
-      char queto = *p++;
-      // "dff"
+      bool escape_next = false;
+      char queto = *p;
+
+      // $ git commit -m "run program 1"
       const char* start = p;
-      while (*p && *p != queto) p++;  // 未处理右侧不闭合/转义
-      size_t l = p - start;
-      argv[argc] = strndup(start, l);
+      size_t len = 0;
+      p++;
+      while (*p != '\0') {
+        if (*p == '\\' && !escape_next) {
+          escape_next = true;
+          p++;
+          continue;
+        }
+        if (escape_next) {
+          escape_next = false;
+          p++;
+          continue;
+        }
+        // $ git commit -m "run program 1"
+        if (*p == queto) {
+          len = p - start + 1;
+          p++;
+          break;
+        }
+        p++;
+      }
+      argv[argc] = strndup(start, len);
       argc++;
     } else {
       const char* start = p;  // word
       while (*p && !isspace(*p)) p++;
-      size_t len = p - start;
-      argv[argc] = strndup(start, len);
+      size_t l = p - start;
+      argv[argc] = strndup(start, l);
       argc++;
     }
     if (argc >= max_args - 1) break;

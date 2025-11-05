@@ -102,6 +102,9 @@ int main(int argc, char* argv[]) {
       argv[argc] = token;
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
 
+      // for (int i = 0; i < argc; ++i) {
+      //   printf("arg i=%d: %s\n", i, argv[i]);
+      // }
       pid_t pid = fork();
       if (pid < 0) {
         printf("failed to run %s\n", argv[0]);
