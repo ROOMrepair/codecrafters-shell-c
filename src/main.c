@@ -13,7 +13,7 @@
   (sizeof((x)) / sizeof((x)[0]))  // not for pointer or dynamic array
 
 const char* delim = " ";
-const char* buildin[] = {"type", "echo", "exit", "pwd"};
+const char* buildin[] = {"type", "echo", "exit", "pwd", "cd"};
 
 int main(int argc, char* argv[]) {
   // Flush after every printf
@@ -28,7 +28,7 @@ int main(int argc, char* argv[]) {
   while (true) {
     printf("$ ");
     if (fgets(cmd_buf, BUF_SIZE, stdin) == NULL) {
-      printf("error while reading cmd\n");
+      perror("error while reading cmd\n");
       return 1;
     }
 
@@ -42,7 +42,6 @@ int main(int argc, char* argv[]) {
 
       int exitcode = atoi(token);
       return exitcode;
-
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       printf("%s\n", cmd_rest);
     } else if (strcmp(token, "type") == 0) {  //& type buiilen
@@ -80,8 +79,12 @@ int main(int argc, char* argv[]) {
       if (getcwd(path_buf, BUF_SIZE) != NULL) {
         printf("%s\n", path_buf);
       } else {
-        perror("getcwd");
-        continue;
+        perror("getcwd\n");
+      }
+    } else if (strcmp(token, "cd") == 0) {
+      token = strtok_r(NULL, delim, &cmd_rest);  // only first token is valid
+      if (chdir(token) != 0) {
+        perror("cannot go to the path provided\n");
       }
     } else {  //& find exectuable search from PATH
       //& run executable
@@ -109,9 +112,6 @@ int main(int argc, char* argv[]) {
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
-      // for (int i = 0; i < argc; ++i) {
-      //   printf("arg i=%d: %s\n", i, argv[i]);
-      // }
       pid_t pid = fork();
       if (pid < 0) {
         printf("failed to run %s\n", argv[0]);
