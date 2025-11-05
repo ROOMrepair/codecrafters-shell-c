@@ -19,7 +19,7 @@ int main(int argc, char* argv[]) {
   // Flush after every printf
   setbuf(stdout, NULL);
 
-  const char* env = getenv("PATH");  //! should not modify
+  const char* const env = getenv("PATH");  //! should not modify
   char cmd_buf[BUF_SIZE] = {0};
 
   char* token = NULL;
@@ -82,7 +82,14 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "getcwd error\n");
       }
     } else if (strcmp(token, "cd") == 0) {
+      const char* const home_path = getenv("HOME");  //! should not modify
       token = strtok_r(NULL, delim, &cmd_rest);  // only first token is valid
+      if (strcmp(token, "~") == 0) {
+        if (chdir(home_path) != 0) {
+          fprintf(stderr, "cd: %s: No such file or directory\n", home_path);
+        }
+        continue;
+      }
       if (chdir(token) != 0) {
         fprintf(stderr, "cd: %s: No such file or directory\n", token);
       }
