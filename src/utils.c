@@ -1,5 +1,6 @@
 #include "utils.h"
 
+#include <assert.h>
 #include <ctype.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,133 +17,126 @@ int find_string_in_list(const char** list, int len, const char* str) {
   return -1;
 }
 
+//!! end with \ ' "
 int parse_args(const char* str, char* argv[], int max_args) {
   int argc = 1;
+  char token_buf[BUF_SIZE] = {0};
+  int count = 0;
+  // similar to echo like args parse
+  // but put every token into argv
   const char* p = str;
-  while (*p) {
-    while (isspace(*p)) p++;
-    if (*p == '\0') break;
-    if (*p == '\'' || *p == '\"') {
-      bool escape_next = false;
+  while (argc < max_args - 1) {
+    //? when to record a token
+    if (*p == '\0') {
+      assert(count < BUF_SIZE);
+      if (count > 0) {
+        token_buf[count] = '\0';
+        argv[argc++] = strdup(token_buf);
+      }
+      count = 0;
+      break;
+    }
+    if (*p == ' ') {  //& jump over space not in block
+      while (isspace(*p)) p++;
+      //? 似乎只能在block 外空格和 \0 处分割一个token
+      assert(count < BUF_SIZE);
+      if (*p != '\0') {
+        if (count > 0) {
+          token_buf[count] = '\0';
+          argv[argc++] = strdup(token_buf);
+        }
+      }
+      count = 0;
+    } else if (*p == '\"') {
       char queto = *p++;
-
-      // $ git commit -m "run" program 1"
-      const char* start = p;
-      size_t len = 0;
-      while (*p != '\0') {
-        if (*p == '\\' && !escape_next) {
-          escape_next = true;
-          p++;
-          continue;
+      while (*p && *p != queto && count < BUF_SIZE - 1) {
+        if (*p == '\\') {
+          char next = p[1];
+          // peek next one and keep escape for now
+          if (next == '\0') {
+            token_buf[count++] = *p++;
+            break;
+          }
+          if (next == '\\' || next == '\"' || next == '$' || next == '`' ||
+              next == '\n') {
+            p++;  // skip escape
+          }
+          // p 没有++ ，还是指向escape
         }
-        if (escape_next) {
-          escape_next = false;
-          p++;
-          continue;
-        }
-        if (*p == queto) {
-          len = p - start;
-          p++;  // 跳过引号
+        if (*p == '\0') {
           break;
         }
-        p++;
+        token_buf[count++] = *p++;
       }
-      argv[argc] = strndup(start, len);
-      argc++;
-    } else {
-      const char* start = p;  // word
-      while (*p && !isspace(*p)) p++;
-      size_t l = p - start;
-      argv[argc] = strndup(start, l);
-      argc++;
+      if (*p) p++;  // 跳过末尾的引号
+    } else if (*p == '\'') {
+      //! in single queto everything is literal
+      char queto = *p++;
+      while (*p && *p != queto && count < BUF_SIZE - 1) {
+        token_buf[count++] = *p++;
+      }
+      if (*p) p++;               // 跳过末尾的引号
+    } else if (*p == '\\') {     //& escape block outside of queto
+      p++;                       // escape next word
+      if (*p == '\0') continue;  //! 结尾应该怎么办
+      if (count < BUF_SIZE - 1) token_buf[count++] = *p++;
+    } else {  //& word
+      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\' &&
+             count < BUF_SIZE - 1) {
+        token_buf[count++] = *p++;
+      }
     }
-    if (argc >= max_args - 1) break;
   }
   argv[argc] = NULL;
   return argc;
 }
 
-int parse_args_buildin(const char* str, char* argv[], int max_args) {
-  int argc = 0;
-  const char* p = str;
-  while (*p) {
-    while (isspace(*p)) p++;
-    if (*p == '\0') break;
-    if (*p == '\'' || *p == '\"') {
-      char queto = *p;
-      const char* start = p;
-      size_t len = 0;
-      p++;
-      while (*p != '\0') {
-        if (*p == queto) {
-          len = p - start + 1;
-          p++;  // 此处跳过末尾的引号,从下一个开始
-          break;
-        }
-        p++;
-      }
-      argv[argc] = strndup(start, len);
-      argc++;
-    } else {
-      const char* start = p;  // word
-      while (*p && !isspace(*p) && (*p != '\'' && *p != '\"')) p++;
-      size_t l = p - start;  // 此处不需要跳过
-      argv[argc] = strndup(start, l);
-      argc++;
-    }
-
-    if (argc >= max_args - 1) break;
-  }
-
-  argv[argc] = NULL;
-  return argc;
-}
-
-// echo 'helo' sd
-// helo sd
-
-// echo 'helo'sd
-// helosd
-
-// echo 'hello' 'ed'
-// hello ed
 int parse_echo_like_args(const char* str, char* str_buf, int max_size) {
   int count = 0;
   const char* p = str;
   while (*p && count < max_size - 1) {
     if (*p == '\0') break;
-    if (*p == ' ') {  // jump over space not in block
+    if (*p == ' ') {  //& jump over space not in block
       while (isspace(*p)) p++;
-#ifdef DEBUG
-      printf("space *p now:%c, count:%d\n", *p, count);
-#endif
       if (*p != '\0') {
-        str_buf[count++] = ' ';  // 如果不是末尾
+        str_buf[count++] = ' ';  // 如果不是末尾,添加分割
       }
-    } else if (*p == '\'' || *p == '\"') {  // single & double queto block
+    } else if (*p == '\'') {  //& single queto block
+      //! in single queto everything is literal
       char queto = *p++;
-      while (*p && *p != queto) {
-#ifdef DEBUG
-        printf("queto *p now:%c, count:%d\n", *p, count);
-#endif /* ifdef  */
+      while (*p && *p != queto && count < max_size - 1) {
         str_buf[count++] = *p++;
       }
-      p++;                    // 跳过末尾的引号
-    } else if (*p == '\\') {  // escape block
-      p++;
-      if (*p == '\0') break;
-      if (*p == 'n') {
-        continue;  // new line
+      if (*p) p++;            // 跳过末尾的引号
+    } else if (*p == '\"') {  //& double queto block
+      char queto = *p++;
+      while (*p && *p != queto && count < max_size - 1) {
+        if (*p == '\\') {
+          char next = p[1];
+          // peek next one and keep escape for now
+          if (next == '\0') {
+            str_buf[count++] = *p++;
+            break;
+          }
+          if (next == '\\' || next == '\"' || next == '$' || next == '`' ||
+              next == '\n') {
+            p++;  // skip escape
+          }
+          // p 没有++ ，还是指向escape
+        }
+        if (*p == '\0') {
+          break;
+        }
+        str_buf[count++] = *p++;
       }
-#ifdef DEBUG
-      printf("escape *p now:%c, count:%d\n", *p, count);
-#endif
-      str_buf[count++] = *p++;
-    } else {
-      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\') {
-#ifdef DEBUG
-        printf("word *p now:%c, count:%d\n", *p, count);
-#endif
+      if (*p) p++;            // 跳过末尾的引号
+    } else if (*p == '\\') {  //& escape block outside of queto
+      p++;                    // escape next word
+      if (*p == '\0') break;
+      if (count < max_size - 1) str_buf[count++] = *p++;
+    } else {  //& word
+      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\' &&
+             count < max_size - 1) {
         str_buf[count++] = *p++;
       }
     }

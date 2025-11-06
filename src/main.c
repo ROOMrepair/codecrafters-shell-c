@@ -127,9 +127,11 @@ int main(int argc, char* argv[]) {
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
-      // for (int i = 0; i < argc; ++i) {
-      //   printf("arg i=%d:%s\n", i, argv[i]);
-      // }
+#ifdef DEBUG
+      for (int i = 0; i < argc; ++i) {
+        printf("arg i=%d:%s\n", i, argv[i]);
+      }
+#endif
       pid_t pid = fork();
       if (pid < 0) {
         fprintf(stderr, "failed to run %s\n", argv[0]);
