@@ -19,7 +19,9 @@ int main(int argc, char* argv[]) {
   // Flush after every printf
   setbuf(stdout, NULL);
 
+  const char* const home_path = getenv("HOME");
   const char* const env = getenv("PATH");  //! should not modify
+
   char cmd_buf[BUF_SIZE] = {0};
 
   char* token = NULL;
@@ -43,7 +45,12 @@ int main(int argc, char* argv[]) {
       int exitcode = atoi(token);
       return exitcode;
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
-      printf("%s\n", cmd_rest);
+      int count = 0;
+      char str_buf[BUF_SIZE] = {0};
+      printf("echo rest:%s\n", cmd_rest);
+      count = parse_echo_like_args(cmd_rest, str_buf, BUF_SIZE);
+
+      printf("%s\n", str_buf);
     } else if (strcmp(token, "type") == 0) {  //& type buiilen
       token = strtok_r(NULL, delim, &cmd_rest);
       if (!token) {
@@ -53,7 +60,7 @@ int main(int argc, char* argv[]) {
       int len = ARRAY_SIZE(buildin);
       if (find_string_in_list(buildin, len, token) >= 0) {  //& type buildin
         printf("%s is a shell builtin\n", token);
-      } else {  //& type search PATH
+      } else {  // # type search PATH for exec
         char* env_copy = strdup(env);
         char* env_rest;
         char* dir;
@@ -74,7 +81,7 @@ int main(int argc, char* argv[]) {
 
         free(env_copy);
       }
-    } else if (strcmp(token, "pwd") == 0) {
+    } else if (strcmp(token, "pwd") == 0) {  //& pwd buildin
       char path_buf[BUF_SIZE];
       if (getcwd(path_buf, BUF_SIZE) != NULL) {
         printf("%s\n", path_buf);
@@ -82,7 +89,6 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "getcwd error\n");
       }
     } else if (strcmp(token, "cd") == 0) {
-      const char* const home_path = getenv("HOME");  //! should not modify
       token = strtok_r(NULL, delim, &cmd_rest);  // only first token is valid
       if (strcmp(token, "~") == 0) {
         if (chdir(home_path) != 0) {
@@ -115,10 +121,14 @@ int main(int argc, char* argv[]) {
         continue;
       }
       //& parse args
+      // printf("_program_cmd_rest_out:%s\n", cmd_rest);
       int argc = 0;
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;
       argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
+      // for (int i = 0; i < argc; ++i) {
+      //   printf("arg i=%d:%s\n", i, argv[i]);
+      // }
       pid_t pid = fork();
       if (pid < 0) {
         fprintf(stderr, "failed to run %s\n", argv[0]);
