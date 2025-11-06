@@ -44,7 +44,9 @@ int main(int argc, char* argv[]) {
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       int count = 0;
       char str_buf[BUF_SIZE] = {0};
-      deprintf("echo rest:%s\n", cmd_rest);
+#ifdef DEBUG
+      printf("echo rest:%s\n", cmd_rest);
+#endif /* ifdef DEBUG */
       count = parse_echo_like_args(cmd_rest, str_buf, BUF_SIZE);
 
       printf("%s\n", str_buf);
@@ -118,7 +120,9 @@ int main(int argc, char* argv[]) {
         continue;
       }
       //& parse args
-      deprintf("_program_cmd_rest_out:%s\n", cmd_rest);
+#ifdef DEBUG
+      printf("_program_cmd_rest_out:%s\n", cmd_rest);
+#endif /* ifdef DEBUG */
       int argc = 0;
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;

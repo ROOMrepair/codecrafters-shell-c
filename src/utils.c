@@ -41,8 +41,8 @@ int parse_args(const char* str, char* argv[], int max_args) {
           continue;
         }
         if (*p == queto) {
-          len = p - start;  // 将引号算进去
-          p++;
+          len = p - start;
+          p++;  // 跳过引号
           break;
         }
         p++;
@@ -113,20 +113,36 @@ int parse_echo_like_args(const char* str, char* str_buf, int max_size) {
     if (*p == '\0') break;
     if (*p == ' ') {  // jump over space not in block
       while (isspace(*p)) p++;
-      deprintf("space *p now:%c, count:%d\n", *p, count);
+#ifdef DEBUG
+      printf("space *p now:%c, count:%d\n", *p, count);
+#endif
       if (*p != '\0') {
         str_buf[count++] = ' ';  // 如果不是末尾
       }
-    } else if (*p == '\'' || *p == '\"') {
-      char queto = *p++;  // single & double queto block
+    } else if (*p == '\'' || *p == '\"') {  // single & double queto block
+      char queto = *p++;
       while (*p && *p != queto) {
-        deprintf("queto *p now:%c, count:%d\n", *p, count);
+#ifdef DEBUG
+        printf("queto *p now:%c, count:%d\n", *p, count);
+#endif /* ifdef  */
         str_buf[count++] = *p++;
       }
-      p++;  // 跳过末尾的引号
+      p++;                    // 跳过末尾的引号
+    } else if (*p == '\\') {  // escape block
+      p++;
+      if (*p == '\0') break;
+      if (*p == 'n') {
+        continue;  // new line
+      }
+#ifdef DEBUG
+      printf("escape *p now:%c, count:%d\n", *p, count);
+#endif
+      str_buf[count++] = *p++;
     } else {
-      while (*p && !isspace(*p) && *p != '\'' && *p != '\"') {
-        deprintf("word *p now:%c, count:%d\n", *p, count);
+      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\') {
+#ifdef DEBUG
+        printf("word *p now:%c, count:%d\n", *p, count);
+#endif
         str_buf[count++] = *p++;
       }
     }

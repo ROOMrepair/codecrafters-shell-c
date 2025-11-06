@@ -4,17 +4,6 @@
 #define BUF_SIZE 1024
 #define MAX_ARG_SIZE 64
 
-#ifdef DEBUG
-#define deprintf(fmt, ...) printf(fmt, ##__VA_ARGS__)
-#define dfor(init, cond, step, body)
-
-#else
-#define deprintf(fmt, ...) ((void)0)
-#define dfor(init, cond, step, body) \
-  do {                               \
-  } while (0)
-#endif
-
 #define ARRAY_SIZE(x) \
   (sizeof((x)) / sizeof((x)[0]))  // not for pointer or dynamic array
 
