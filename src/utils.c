@@ -116,8 +116,8 @@ int parse_echo_like_args(const char* str, char* str_buf, int max_size) {
       if (*p != '\0') {
         str_buf[count++] = ' ';  // 如果不是末尾
       }
-    } else if (*p == '\'') {
-      char queto = *p++;  // single queto block
+    } else if (*p == '\'' || *p == '\"') {
+      char queto = *p++;  // single & double queto block
       while (*p && *p != queto) {
         str_buf[count++] = *p++;
       }
