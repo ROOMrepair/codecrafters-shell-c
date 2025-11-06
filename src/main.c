@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       int count = 0;
       char str_buf[BUF_SIZE] = {0};
-      printf("echo rest:%s\n", cmd_rest);
+      // printf("echo rest:%s\n", cmd_rest);
       count = parse_echo_like_args(cmd_rest, str_buf, BUF_SIZE);
 
       printf("%s\n", str_buf);
