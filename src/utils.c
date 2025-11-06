@@ -113,16 +113,20 @@ int parse_echo_like_args(const char* str, char* str_buf, int max_size) {
     if (*p == '\0') break;
     if (*p == ' ') {  // jump over space not in block
       while (isspace(*p)) p++;
+      deprintf("space *p now:%c, count:%d\n", *p, count);
       if (*p != '\0') {
         str_buf[count++] = ' ';  // 如果不是末尾
       }
     } else if (*p == '\'' || *p == '\"') {
       char queto = *p++;  // single & double queto block
       while (*p && *p != queto) {
+        deprintf("queto *p now:%c, count:%d\n", *p, count);
         str_buf[count++] = *p++;
       }
+      p++;  // 跳过末尾的引号
     } else {
       while (*p && !isspace(*p) && *p != '\'') {
+        deprintf("word *p now:%c, count:%d\n", *p, count);
         str_buf[count++] = *p++;
       }
     }

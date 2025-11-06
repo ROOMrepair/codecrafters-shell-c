@@ -9,9 +9,6 @@
 
 #include "utils.h"
 
-#define ARRAY_SIZE(x) \
-  (sizeof((x)) / sizeof((x)[0]))  // not for pointer or dynamic array
-
 const char* delim = " ";
 const char* buildin[] = {"type", "echo", "exit", "pwd", "cd"};
 
@@ -47,7 +44,7 @@ int main(int argc, char* argv[]) {
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       int count = 0;
       char str_buf[BUF_SIZE] = {0};
-      // printf("echo rest:%s\n", cmd_rest);
+      deprintf("echo rest:%s\n", cmd_rest);
       count = parse_echo_like_args(cmd_rest, str_buf, BUF_SIZE);
 
       printf("%s\n", str_buf);
@@ -121,7 +118,7 @@ int main(int argc, char* argv[]) {
         continue;
       }
       //& parse args
-      // printf("_program_cmd_rest_out:%s\n", cmd_rest);
+      deprintf("_program_cmd_rest_out:%s\n", cmd_rest);
       int argc = 0;
       char* argv[MAX_ARG_SIZE] = {0};
       argv[argc] = token;
