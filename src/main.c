@@ -20,7 +20,6 @@ int main(int argc, char* argv[]) {
   const char* const env = getenv("PATH");  //! should not modify
 
   char cmd_buf[BUF_SIZE] = {0};
-
   char* token = NULL;
   char* cmd_rest = NULL;
 
@@ -32,26 +31,34 @@ int main(int argc, char* argv[]) {
     }
 
     cmd_buf[strcspn(cmd_buf, "\n")] = 0;
-    token = strtok_r(cmd_buf, delim, &cmd_rest);
+    ////////////////////// refact
+    int argc = 0;
+    int str_count = 0;
+    char* argv[MAX_ARG_SIZE] = {0};
+    char str_buf[BUF_SIZE] = {0};
+    argc = parse_args_(cmd_buf, argv, MAX_ARG_SIZE, str_buf, &str_count);
+    token = argv[0];
+    if (!token) continue;
+    if (strcmp(token, "exit") == 0) {
+      token = argv[1];
 
-    if (!token) continue;              // 直接回车
-    if (strcmp(token, "exit") == 0) {  //& exit buildin
-      token = strtok_r(NULL, delim, &cmd_rest);
-      if (!token) return 0;
+      int exitcode = 0;
+      if (token) {
+        exitcode = atoi(token);
+      }
 
-      int exitcode = atoi(token);
+      for (int i = 0; i < argc; ++i) {
+        free(argv[i]);
+      }
       return exitcode;
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
-      int count = 0;
-      char str_buf[BUF_SIZE] = {0};
-#ifdef DEBUG
-      printf("echo rest:%s\n", cmd_rest);
-#endif /* ifdef DEBUG */
-      count = parse_echo_like_args(cmd_rest, str_buf, BUF_SIZE);
-
-      printf("%s\n", str_buf);
+      if (strncmp(str_buf, "echo ", 5) == 0) {
+        const char* p = str_buf + 5;
+        printf("%s\n", p);
+      }
+      // printf("%s\n", str_buf);
     } else if (strcmp(token, "type") == 0) {  //& type buiilen
-      token = strtok_r(NULL, delim, &cmd_rest);
+      token = argv[1];
       if (!token) {
         printf("usage: type <cmd>\n");
         continue;
@@ -80,7 +87,7 @@ int main(int argc, char* argv[]) {
 
         free(env_copy);
       }
-    } else if (strcmp(token, "pwd") == 0) {  //& pwd buildin
+    } else if (strcmp(token, "pwd") == 0) {
       char path_buf[BUF_SIZE];
       if (getcwd(path_buf, BUF_SIZE) != NULL) {
         printf("%s\n", path_buf);
@@ -88,7 +95,7 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "getcwd error\n");
       }
     } else if (strcmp(token, "cd") == 0) {
-      token = strtok_r(NULL, delim, &cmd_rest);  // only first token is valid
+      token = argv[1];  // only first token is valid
       if (strcmp(token, "~") == 0) {
         if (chdir(home_path) != 0) {
           fprintf(stderr, "cd: %s: No such file or directory\n", home_path);
@@ -119,19 +126,7 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "%s: command not found\n", token);
         continue;
       }
-      //& parse args
-#ifdef DEBUG
-      printf("_program_cmd_rest_out:%s\n", cmd_rest);
-#endif /* ifdef DEBUG */
-      int argc = 0;
-      char* argv[MAX_ARG_SIZE] = {0};
-      argv[argc] = token;
-      argc = parse_args(cmd_rest, argv, MAX_ARG_SIZE);
-#ifdef DEBUG
-      for (int i = 0; i < argc; ++i) {
-        printf("arg i=%d:%s\n", i, argv[i]);
-      }
-#endif
+
       pid_t pid = fork();
       if (pid < 0) {
         fprintf(stderr, "failed to run %s\n", argv[0]);
@@ -147,12 +142,16 @@ int main(int argc, char* argv[]) {
         if (waitpid(pid, &status, 0) < 0) {
           perror("waitpid");
         }
-        for (int i = 1; i < argc;
-             i++) {  // i=1，因为 argv[0] 是 token，不用 free
-          free(argv[i]);
-        }
       }
     }
+
+    for (int i = 0; i < argc; ++i) {
+      free(argv[i]);
+    }
+    /////////////// refact end
+
+    ////////////////////// put it here
+    /////////////////////////////////
   }
 
   return 0;
