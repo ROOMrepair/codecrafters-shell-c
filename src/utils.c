@@ -125,7 +125,7 @@ int parse_echo_like_args(const char* str, char* str_buf, int max_size) {
       }
       p++;  // 跳过末尾的引号
     } else {
-      while (*p && !isspace(*p) && *p != '\'') {
+      while (*p && !isspace(*p) && *p != '\'' && *p != '\"') {
         deprintf("word *p now:%c, count:%d\n", *p, count);
         str_buf[count++] = *p++;
       }
