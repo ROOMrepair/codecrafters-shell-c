@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 int find_string_in_list(const char** list, int len, const char* str) {
@@ -90,10 +91,16 @@ int parse_args(const char* str, char* argv[], int max_args) {
         assert(count > 0);
         token_buf[count] = '\0';
         argv[argc++] = strdup(token_buf);
+        count = 0;
         // then split >
         if (argc < max_args - 1) {
-          token_buf[0] = '>';
-          token_buf[1] = '\0';
+          // check double >
+          token_buf[count++] = *p;
+          if (p[1] == '>') {
+            p++;
+            token_buf[count++] = *p;
+          }
+          token_buf[count] = '\0';
           argv[argc++] = strdup(token_buf);
         }
         p++;
@@ -101,12 +108,20 @@ int parse_args(const char* str, char* argv[], int max_args) {
       }
       is_last_space = false;
     } else if (*p == '>') {  //&  redirect sign outside of queto block
-      //? aaa >bbb
-      //? aaa\d>bbb
+                             //? aaa >bbb
+                             //? aaa\d>bbb
+#ifdef DEBUG
+      printf("is_last_space=%d, count=%d\n", is_last_space, count);
+#endif
       assert(is_last_space && count == 0);
-      token_buf[count++] = *p++;
+      token_buf[count++] = *p;
+      if (p[1] == '>') {
+        p++;
+        token_buf[count++] = *p;
+      }
       token_buf[count] = '\0';
       argv[argc++] = strdup(token_buf);
+      p++;
       count = 0;
 
       //  skip next split token
@@ -131,11 +146,16 @@ int parse_args(const char* str, char* argv[], int max_args) {
       if (find_file_decorator) {
         //? aaa 1>bbb not aaa1>bbb
         //& redirect after space
-        assert(*p == '>');
+        assert(*p == '>' && count == 1);
         // split token '1>'
-        token_buf[count++] = *p++;
+        token_buf[count++] = *p;
+        if (p[1] == '>') {
+          p++;
+          token_buf[count++] = *p;
+        }
         token_buf[count] = '\0';
         argv[argc++] = strdup(token_buf);
+        p++;
         count = 0;
         //  skip next split token
         while (isspace(*p)) p++;
@@ -146,10 +166,15 @@ int parse_args(const char* str, char* argv[], int max_args) {
         assert(count > 0);
         token_buf[count] = '\0';
         argv[argc++] = strdup(token_buf);
+        count = 0;
         // then split >
         if (argc < max_args - 1) {
-          token_buf[0] = '>';
-          token_buf[1] = '\0';
+          token_buf[count++] = *p;
+          if (p[1] == '>') {
+            p++;
+            token_buf[count++] = *p;
+          }
+          token_buf[count] = '\0';
           argv[argc++] = strdup(token_buf);
         }
         p++;

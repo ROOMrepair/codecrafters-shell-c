@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -12,6 +13,21 @@
 
 const char* delim = " ";
 const char* buildin[] = {"type", "echo", "exit", "pwd", "cd"};
+typedef enum {
+  REDIR_NONE = 0,
+  REDIR_STDOUT_TRUNC,   // >
+  REDIR_STDERR_TRUNC,   // 2>
+  REDIR_STDOUT_APPEND,  // >>
+  REDIR_STDERR_APPEND   // 2>>
+} RedirType;
+
+int get_redir_type(const char* token) {
+  if (strcmp(token, ">") == 0 || strcmp(token, "1>") == 0) return 1;
+  if (strcmp(token, "2>") == 0) return 2;
+  if (strcmp(token, ">>") == 0 || strcmp(token, "1>>") == 0) return 3;
+  if (strcmp(token, "2>>") == 0) return 4;
+  return 0;  // 没有匹配
+}
 
 int main(int argc, char* argv[]) {
   // Flush after every printf
@@ -41,7 +57,7 @@ int main(int argc, char* argv[]) {
     int argc_for_redirect = 0;
     char* argv[MAX_ARG_SIZE] = {0};
     char* argv_for_redirect[MAX_ARG_SIZE] = {0};
-    int direction = 0;  // 0 out 1 err
+    RedirType rt = 0;
     argc = parse_args(cmd_buf, argv, MAX_ARG_SIZE);
 #ifdef DEBUG
     for (int i = 0; i < argc; ++i) {
@@ -58,19 +74,13 @@ int main(int argc, char* argv[]) {
         argv_for_redirect[i] = NULL;
         break;
       }
-      if (strcmp(token_p, ">") == 0 || strcmp(token_p, "1>") == 0) {
+      int type = get_redir_type(token_p);
+      if (type > 0) {
         argc_for_redirect = i;
         argv_for_redirect[i] = NULL;
         redirect_path = argv[i + 1];
         is_redirect = true;
-        direction = 0;
-        break;
-      } else if (strcmp(token_p, "2>") == 0) {
-        argc_for_redirect = i;
-        argv_for_redirect[i] = NULL;
-        redirect_path = argv[i + 1];
-        is_redirect = true;
-        direction = 1;
+        rt = type;
         break;
       }
     }
@@ -114,16 +124,41 @@ int main(int argc, char* argv[]) {
       }
       str_buf[str_count] = '\0';
       if (is_redirect) {
-        int fd = open(redirect_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        assert(rt != REDIR_NONE);
+        int flags = O_WRONLY | O_CREAT;
+        int target_fd;
+
+        switch (rt) {
+          case REDIR_STDOUT_TRUNC:
+            flags |= O_TRUNC;
+            target_fd = STDOUT_FILENO;
+            break;
+          case REDIR_STDERR_TRUNC:
+            flags |= O_TRUNC;
+            target_fd = STDERR_FILENO;
+            break;
+          case REDIR_STDOUT_APPEND:
+            flags |= O_APPEND;
+            target_fd = STDOUT_FILENO;
+            break;
+          case REDIR_STDERR_APPEND:
+            flags |= O_APPEND;
+            target_fd = STDERR_FILENO;
+            break;
+          default:
+            exit(1);
+            break;
+        }
+        int fd = open(redirect_path, flags, 0666);
         if (fd < 0) {
           perror(redirect_path);
           continue;
         }
-        if (direction == 0) {
-          dprintf(fd, "%s\n", str_buf);
-        } else if (direction == 1) {
-          // dprintf(fd, "%s\n", str_buf);  //! how to redirect to err
+
+        if (rt == REDIR_STDERR_TRUNC || rt == REDIR_STDERR_APPEND) {
           printf("%s\n", str_buf);
+        } else {
+          dprintf(fd, "%s\n", str_buf);  // 写入文件
         }
         close(fd);
       } else {
@@ -207,16 +242,39 @@ int main(int argc, char* argv[]) {
       if (pid == 0) {
         // child process
         if (is_redirect) {
-          int fd = open(redirect_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+          assert(rt != REDIR_NONE);
+          int flags = O_WRONLY | O_CREAT;
+          int target_fd;
+
+          switch (rt) {
+            case REDIR_STDOUT_TRUNC:
+              flags |= O_TRUNC;
+              target_fd = STDOUT_FILENO;
+              break;
+            case REDIR_STDERR_TRUNC:
+              flags |= O_TRUNC;
+              target_fd = STDERR_FILENO;
+              break;
+            case REDIR_STDOUT_APPEND:
+              flags |= O_APPEND;
+              target_fd = STDOUT_FILENO;
+              break;
+            case REDIR_STDERR_APPEND:
+              flags |= O_APPEND;
+              target_fd = STDERR_FILENO;
+              break;
+            default:
+              exit(1);
+              break;
+          }
+
+          int fd = open(redirect_path, flags, 0666);
           if (fd < 0) {
             perror(redirect_path);
             exit(1);
           }
-          if (direction == 0) {
-            dup2(fd, STDOUT_FILENO);
-          } else if (direction == 1) {
-            dup2(fd, STDERR_FILENO);
-          }
+
+          dup2(fd, target_fd);  // 重定向 stdout 或 stderr
           close(fd);
 
           if (execv(path_buf, argv_for_redirect) < 0) {
