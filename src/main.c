@@ -122,7 +122,8 @@ int main(int argc, char* argv[]) {
         if (direction == 0) {
           dprintf(fd, "%s\n", str_buf);
         } else if (direction == 1) {
-          dprintf(fd, "%s\n", str_buf);  //! how to redirect to err
+          // dprintf(fd, "%s\n", str_buf);  //! how to redirect to err
+          printf("%s\n", str_buf);
         }
         close(fd);
       } else {
