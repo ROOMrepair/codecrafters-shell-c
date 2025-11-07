@@ -38,6 +38,7 @@ int main(int argc, char* argv[]) {
     is_redirect = false;
 
     int argc = 0;
+    int argc_for_redirect = 0;
     char* argv[MAX_ARG_SIZE] = {0};
     char* argv_for_redirect[MAX_ARG_SIZE] = {0};
     argc = parse_args(cmd_buf, argv, MAX_ARG_SIZE);
@@ -57,6 +58,7 @@ int main(int argc, char* argv[]) {
         break;
       }
       if (strcmp(token_p, ">") == 0 || strcmp(token_p, "1>") == 0) {
+        argc_for_redirect = i;
         argv_for_redirect[i] = NULL;
         redirect_path = argv[i + 1];
         is_redirect = true;
@@ -78,22 +80,41 @@ int main(int argc, char* argv[]) {
       return exitcode;
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
       // build strbuf for echo
-      if (is_redirect) continue;
       int str_count = 0;
       char str_buf[BUF_SIZE] = {0};
-      for (int i = 1; i < argc && str_count < BUF_SIZE - 1; i++) {
-        if (argv[i] == NULL) break;
-        const char* p = argv[i];
+      char** arg_list = NULL;
+      int arg_list_n = 0;
+      if (is_redirect) {
+        arg_list_n = argc_for_redirect;
+        arg_list = argv_for_redirect;
+      } else {
+        arg_list_n = argc;
+        arg_list = argv;
+      }
+      for (int i = 1;
+           i < arg_list_n && str_count < BUF_SIZE - 1 && arg_list[i] != NULL;
+           i++) {
+        const char* p = arg_list[i];
         while (*p && str_count < BUF_SIZE - 1) {
           str_buf[str_count++] = *p;
           p++;
         }
-        if (i != argc - 1 && str_count < BUF_SIZE - 1) {
+        if (i != arg_list_n - 1 && str_count < BUF_SIZE - 1) {
           str_buf[str_count++] = ' ';
         }
       }
       str_buf[str_count] = '\0';
-      printf("%s\n", str_buf);
+      if (is_redirect) {
+        int fd = open(redirect_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        if (fd < 0) {
+          perror(redirect_path);
+          continue;
+        }
+        dprintf(fd, "%s\n", str_buf);
+        close(fd);
+      } else {
+        printf("%s\n", str_buf);
+      }
     } else if (strcmp(token, "type") == 0) {  //& type buiilen
       token = argv[1];
       if (!token) {

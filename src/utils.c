@@ -85,9 +85,24 @@ int parse_args(const char* str, char* argv[], int max_args) {
       if (count < BUF_SIZE - 1) {
         token_buf[count++] = *p++;
       }
+      if (*p == '>') {  //& redirect after \ sign
+        // first split word
+        assert(count > 0);
+        token_buf[count] = '\0';
+        argv[argc++] = strdup(token_buf);
+        // then split >
+        if (argc < max_args - 1) {
+          token_buf[0] = '>';
+          token_buf[1] = '\0';
+          argv[argc++] = strdup(token_buf);
+        }
+        p++;
+        count = 0;
+      }
       is_last_space = false;
     } else if (*p == '>') {  //&  redirect sign outside of queto block
       //? aaa >bbb
+      //? aaa\d>bbb
       assert(is_last_space && count == 0);
       token_buf[count++] = *p++;
       token_buf[count] = '\0';
@@ -113,21 +128,25 @@ int parse_args(const char* str, char* argv[], int max_args) {
         token_buf[count++] = *p++;
       }
 
-      if (find_file_decorator) {  //? aaa 1>bbb not aaa1>bbb
+      if (find_file_decorator) {
+        //? aaa 1>bbb not aaa1>bbb
+        //& redirect after space
         assert(*p == '>');
-        // split token 1>
+        // split token '1>'
         token_buf[count++] = *p++;
         token_buf[count] = '\0';
         argv[argc++] = strdup(token_buf);
         count = 0;
         //  skip next split token
         while (isspace(*p)) p++;
-      } else if (*p == '>') {  //? aaa>bbb
-        //? not aaa >bbb,last ch cannot be a space
+      } else if (*p == '>') {
+        //? aaa>bbb not aaa >bbb,last ch cannot be a space
+        //& redirect after a word
+        // first split word
         assert(count > 0);
         token_buf[count] = '\0';
         argv[argc++] = strdup(token_buf);
-        // treat > as a token
+        // then split >
         if (argc < max_args - 1) {
           token_buf[0] = '>';
           token_buf[1] = '\0';
