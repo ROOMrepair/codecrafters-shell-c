@@ -1,3 +1,4 @@
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -17,11 +18,14 @@ int main(int argc, char* argv[]) {
   setbuf(stdout, NULL);
 
   const char* const home_path = getenv("HOME");
-  const char* const env = getenv("PATH");  //! should not modify
+  const char* const env = getenv("PATH");
 
   char cmd_buf[BUF_SIZE] = {0};
   char* token = NULL;
+  char* token_p = NULL;
   char* cmd_rest = NULL;
+  char* redirect_path = NULL;
+  bool is_redirect = false;
 
   while (true) {
     printf("$ ");
@@ -31,14 +35,35 @@ int main(int argc, char* argv[]) {
     }
 
     cmd_buf[strcspn(cmd_buf, "\n")] = 0;
-    ////////////////////// refact
+    is_redirect = false;
+
     int argc = 0;
-    int str_count = 0;
     char* argv[MAX_ARG_SIZE] = {0};
-    char str_buf[BUF_SIZE] = {0};
-    argc = parse_args_(cmd_buf, argv, MAX_ARG_SIZE, str_buf, &str_count);
+    char* argv_for_redirect[MAX_ARG_SIZE] = {0};
+    argc = parse_args(cmd_buf, argv, MAX_ARG_SIZE);
+#ifdef DEBUG
+    for (int i = 0; i < argc; ++i) {
+      printf("arg:%d=%s\n", i, argv[i]);
+    }
+#endif
     token = argv[0];
     if (!token) continue;
+    // check redirect cmd
+    for (int i = 0; i < argc - 1; ++i) {
+      token_p = argv[i];
+      argv_for_redirect[i] = argv[i];
+      if (token_p == NULL) {
+        argv_for_redirect[i] = NULL;
+        break;
+      }
+      if (strcmp(token_p, ">") == 0 || strcmp(token_p, "1>") == 0) {
+        argv_for_redirect[i] = NULL;
+        redirect_path = argv[i + 1];
+        is_redirect = true;
+        break;  //? still needed
+      }
+    }
+
     if (strcmp(token, "exit") == 0) {
       token = argv[1];
 
@@ -52,11 +77,23 @@ int main(int argc, char* argv[]) {
       }
       return exitcode;
     } else if (strcmp(token, "echo") == 0) {  //& echo buildin
-      if (strncmp(str_buf, "echo ", 5) == 0) {
-        const char* p = str_buf + 5;
-        printf("%s\n", p);
+      // build strbuf for echo
+      if (is_redirect) continue;
+      int str_count = 0;
+      char str_buf[BUF_SIZE] = {0};
+      for (int i = 1; i < argc && str_count < BUF_SIZE - 1; i++) {
+        if (argv[i] == NULL) break;
+        const char* p = argv[i];
+        while (*p && str_count < BUF_SIZE - 1) {
+          str_buf[str_count++] = *p;
+          p++;
+        }
+        if (i != argc - 1 && str_count < BUF_SIZE - 1) {
+          str_buf[str_count++] = ' ';
+        }
       }
-      // printf("%s\n", str_buf);
+      str_buf[str_count] = '\0';
+      printf("%s\n", str_buf);
     } else if (strcmp(token, "type") == 0) {  //& type buiilen
       token = argv[1];
       if (!token) {
@@ -66,7 +103,7 @@ int main(int argc, char* argv[]) {
       int len = ARRAY_SIZE(buildin);
       if (find_string_in_list(buildin, len, token) >= 0) {  //& type buildin
         printf("%s is a shell builtin\n", token);
-      } else {  // # type search PATH for exec
+      } else {  //& type search PATH for exec
         char* env_copy = strdup(env);
         char* env_rest;
         char* dir;
@@ -127,17 +164,36 @@ int main(int argc, char* argv[]) {
         continue;
       }
 
+      if (is_redirect) {
+      }
       pid_t pid = fork();
       if (pid < 0) {
         fprintf(stderr, "failed to run %s\n", argv[0]);
         continue;
       }
       if (pid == 0) {
-        if (execv(path_buf, argv) < 0) {
-          perror(argv[0]);
-          exit(1);
+        // child process
+        if (is_redirect) {
+          int fd = open(redirect_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+          if (fd < 0) {
+            perror(redirect_path);
+            exit(1);
+          }
+          dup2(fd, STDOUT_FILENO);
+          close(fd);
+
+          if (execv(path_buf, argv_for_redirect) < 0) {
+            perror(argv_for_redirect[0]);
+            exit(1);
+          }
+        } else {
+          if (execv(path_buf, argv) < 0) {
+            perror(argv[0]);
+            exit(1);
+          }
         }
       } else {
+        // parent process
         int status;
         if (waitpid(pid, &status, 0) < 0) {
           perror("waitpid");
@@ -148,10 +204,6 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < argc; ++i) {
       free(argv[i]);
     }
-    /////////////// refact end
-
-    ////////////////////// put it here
-    /////////////////////////////////
   }
 
   return 0;

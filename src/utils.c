@@ -16,17 +16,17 @@ int find_string_in_list(const char** list, int len, const char* str) {
   return -1;
 }
 
-//!! 处理以 \ ' " 结尾
-int parse_args_(const char* str, char* argv[], int max_args, char* str_buf,
-                int* echo_count) {
-  int argc = 0;
-  int count = 0;
-  int str_count = 0;
-  char token_buf[BUF_SIZE] = {0};
+int analyse_args_(const char* const* argv, int n) { return 0; }
 
+int parse_args(const char* str, char* argv[], int max_args) {
+  int argc = 0;
+  char token_buf[BUF_SIZE] = {0};
+  int count = 0;
+  bool is_last_space = false;
   const char* p = str;
-  // str_count 用于echo  token_count 用于 argv
-  while (argc < max_args - 1 && str_count < BUF_SIZE - 1) {
+
+  while (argc < max_args - 1) {
+    //? when to record a token
     if (*p == '\0') {
       assert(count < BUF_SIZE);
       if (count > 0) {
@@ -40,73 +40,106 @@ int parse_args_(const char* str, char* argv[], int max_args, char* str_buf,
       while (isspace(*p)) p++;
       assert(count < BUF_SIZE);
       if (*p != '\0') {
-        str_buf[str_count++] = ' ';  // 如果不是末尾,添加分割
         if (count > 0) {
           token_buf[count] = '\0';
           argv[argc++] = strdup(token_buf);
         }
       }
       count = 0;
+      is_last_space = true;
     } else if (*p == '\"') {
       char queto = *p++;
-      while (*p && *p != queto && count < BUF_SIZE - 1 &&
-             str_count < BUF_SIZE - 1) {
+      while (*p && *p != queto && count < BUF_SIZE - 1) {
         if (*p == '\\') {
           char next = p[1];
           // peek next one and keep escape for now
           if (next == '\0') {
-            char c = *p;
-            token_buf[count++] = c;
-            str_buf[str_count++] = c;
-            p++;
+            token_buf[count++] = *p++;
             break;
           }
           if (next == '\\' || next == '\"' || next == '$' || next == '`' ||
               next == '\n') {
             p++;  // skip escape
           }
-          // p 没有++ ，还是指向escape
         }
         if (*p == '\0') {
           break;
         }
-        char c = *p;
-        token_buf[count++] = c;
-        str_buf[str_count++] = c;
-        p++;
+        token_buf[count++] = *p++;
       }
-      if (*p) p++;  // 跳过末尾的引号
+      if (*p) p++;  // skip queto
+      is_last_space = false;
     } else if (*p == '\'') {
+      //! in single queto everything is literal
       char queto = *p++;
-      while (*p && *p != queto && count < BUF_SIZE - 1 &&
-             str_count < BUF_SIZE - 1) {
-        char c = *p;
-        token_buf[count++] = c;
-        str_buf[str_count++] = c;
-        p++;
+      while (*p && *p != queto && count < BUF_SIZE - 1) {
+        token_buf[count++] = *p++;
       }
-      if (*p) p++;               // 跳过末尾的引号
+      if (*p) p++;  // skip queto
+      is_last_space = false;
     } else if (*p == '\\') {     //& escape block outside of queto
       p++;                       // escape next word
-      if (*p == '\0') continue;  //! 结尾应该怎么办
-      if (count < BUF_SIZE - 1 && str_count < BUF_SIZE - 1) {
-        char c = *p;
-        token_buf[count++] = c;
-        str_buf[str_count++] = c;
-        p++;
+      if (*p == '\0') continue;  //! todo end with escape
+      // echo 'sdd s'\ 1>aaa
+      // sdd s 1
+      if (count < BUF_SIZE - 1) {
+        token_buf[count++] = *p++;
       }
+      is_last_space = false;
+    } else if (*p == '>') {  //&  redirect sign outside of queto block
+      //? aaa >bbb
+      assert(is_last_space && count == 0);
+      token_buf[count++] = *p++;
+      token_buf[count] = '\0';
+      argv[argc++] = strdup(token_buf);
+      count = 0;
+
+      //  skip next split token
+      while (isspace(*p)) p++;
+      is_last_space = false;
+
     } else {  //& word
-      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\' &&
-             count < BUF_SIZE - 1 && str_count < BUF_SIZE - 1) {
-        char c = *p;
-        token_buf[count++] = c;
-        str_buf[str_count++] = c;
-        p++;
+      // peek file decorator
+      bool find_file_decorator = false;
+      if (is_last_space && (*p == '1' || *p == '2')) {
+        assert(count == 0);
+        if (p[1] == '>') {
+          find_file_decorator = true;
+        }
       }
+
+      while (*p && !isspace(*p) && *p != '\'' && *p != '\"' && *p != '\\' &&
+             *p != '>' && count < BUF_SIZE - 1) {
+        token_buf[count++] = *p++;
+      }
+
+      if (find_file_decorator) {  //? aaa 1>bbb not aaa1>bbb
+        assert(*p == '>');
+        // split token 1>
+        token_buf[count++] = *p++;
+        token_buf[count] = '\0';
+        argv[argc++] = strdup(token_buf);
+        count = 0;
+        //  skip next split token
+        while (isspace(*p)) p++;
+      } else if (*p == '>') {  //? aaa>bbb
+        //? not aaa >bbb,last ch cannot be a space
+        assert(count > 0);
+        token_buf[count] = '\0';
+        argv[argc++] = strdup(token_buf);
+        // treat > as a token
+        if (argc < max_args - 1) {
+          token_buf[0] = '>';
+          token_buf[1] = '\0';
+          argv[argc++] = strdup(token_buf);
+        }
+        p++;
+        count = 0;
+      }
+
+      is_last_space = false;
     }
   }
   argv[argc] = NULL;
-  str_buf[str_count] = '\0';
-  *echo_count = str_count;
   return argc;
 }
