@@ -41,6 +41,7 @@ int main(int argc, char* argv[]) {
     int argc_for_redirect = 0;
     char* argv[MAX_ARG_SIZE] = {0};
     char* argv_for_redirect[MAX_ARG_SIZE] = {0};
+    int direction = 0;  // 0 out 1 err
     argc = parse_args(cmd_buf, argv, MAX_ARG_SIZE);
 #ifdef DEBUG
     for (int i = 0; i < argc; ++i) {
@@ -62,7 +63,15 @@ int main(int argc, char* argv[]) {
         argv_for_redirect[i] = NULL;
         redirect_path = argv[i + 1];
         is_redirect = true;
-        break;  //? still needed
+        direction = 0;
+        break;
+      } else if (strcmp(token_p, "2>") == 0) {
+        argc_for_redirect = i;
+        argv_for_redirect[i] = NULL;
+        redirect_path = argv[i + 1];
+        is_redirect = true;
+        direction = 1;
+        break;
       }
     }
 
@@ -110,7 +119,11 @@ int main(int argc, char* argv[]) {
           perror(redirect_path);
           continue;
         }
-        dprintf(fd, "%s\n", str_buf);
+        if (direction == 0) {
+          dprintf(fd, "%s\n", str_buf);
+        } else if (direction == 1) {
+          dprintf(fd, "%s\n", str_buf);  //! how to redirect to err
+        }
         close(fd);
       } else {
         printf("%s\n", str_buf);
@@ -185,8 +198,6 @@ int main(int argc, char* argv[]) {
         continue;
       }
 
-      if (is_redirect) {
-      }
       pid_t pid = fork();
       if (pid < 0) {
         fprintf(stderr, "failed to run %s\n", argv[0]);
@@ -200,7 +211,11 @@ int main(int argc, char* argv[]) {
             perror(redirect_path);
             exit(1);
           }
-          dup2(fd, STDOUT_FILENO);
+          if (direction == 0) {
+            dup2(fd, STDOUT_FILENO);
+          } else if (direction == 1) {
+            dup2(fd, STDERR_FILENO);
+          }
           close(fd);
 
           if (execv(path_buf, argv_for_redirect) < 0) {
